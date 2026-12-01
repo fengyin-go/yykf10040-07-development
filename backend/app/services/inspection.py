@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.rectify_review import sync_original_confirmation
 from app.store import store
 
 
@@ -46,7 +47,20 @@ class InspectionService(BaseModuleService):
             return False, "；".join(issues)
         return True, "前置检查通过"
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self, entry_id: int, action: str, remark: str | None = None, values: dict | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
+        # 原确认办成会改变关联复验轮次的"可继续/可认领"，同事务刷新。
+        with store.edit_many([self.MODULE, "rectify_review"]):
+            return self._run_action(entry_id, action, remark, values)
+
+    def _run_action(
+        self,
+        entry_id: int,
+        action: str,
+        remark: str | None = None,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
@@ -60,4 +74,5 @@ class InspectionService(BaseModuleService):
         entry["status"] = target
         entry["pending"] = target not in ("已确认", self.STATUS_ORDER[-1])
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
+        sync_original_confirmation(entry_id)
         return entry, f"{self.ENTITY}已{action}"

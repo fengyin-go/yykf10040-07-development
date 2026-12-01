@@ -21,6 +21,7 @@ from app.services.subcontractor import SubcontractorService
 from app.services.tooling import ToolingService
 from app.services.water_stop import WaterStopService
 from app.services.rectify import RectifyService
+from app.services.rectify_review import RectifyReviewService
 from app.services.completion import CompletionService
 
 SERVICES: dict[str, BaseModuleService] = {
@@ -43,6 +44,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "tooling": ToolingService(),
     "water_stop": WaterStopService(),
     "rectify": RectifyService(),
+    "rectify_review": RectifyReviewService(),
     "completion": CompletionService(),
 }
 

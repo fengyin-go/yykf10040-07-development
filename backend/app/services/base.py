@@ -6,6 +6,10 @@ from typing import Any
 from app.store import store
 
 
+class DomainError(Exception):
+    """业务规则拒绝：由路由层转成 ok=False 的可读回执，不写入任何记录。"""
+
+
 class BaseModuleService:
     MODULE = ""
     ENTITY = ""
@@ -44,6 +48,19 @@ class BaseModuleService:
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
         return store.find(self.MODULE, entry_id)
 
+    def resolve_id(self, ref: Any) -> int | None:
+        """把 id 或登记编号解析成记录 id，便于按业务编号直接办理。"""
+        try:
+            return int(ref)
+        except (TypeError, ValueError):
+            text = str(ref or "").strip()
+        if not text:
+            return None
+        for row in store.rows(self.MODULE):
+            if str(row.get("登记编号", "")).strip() == text:
+                return int(row["id"])
+        return None
+
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         with store.edit(self.MODULE):
             return self._create_entry(values)
@@ -64,7 +81,14 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        remark: str | None = None,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
+        # 通用动作不需要备注和上下文；办理单等模块自行覆写。
         with store.edit(self.MODULE):
             return self._run_action(entry_id, action)
 

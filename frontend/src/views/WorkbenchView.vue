@@ -165,11 +165,35 @@ async function submitCreate() {
   }
 }
 
+// 复验办理单的动作需要业务上下文：预约人员、退回依据、复验结论。
+const ACTION_INPUTS: Record<string, { field: string; label: string }> = {
+  '预约复验': { field: '复验人员', label: '预约复验人员' },
+  '开始复验': { field: '复验人员', label: '认领复验的人员' },
+  '退回补件': { field: '退回依据', label: '退回依据（缺什么材料）' },
+  '关闭复验': { field: '复验结论', label: '复验结论（合格/不合格）' },
+}
+
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  const values: Record<string, string> = {}
+  const remark: Record<string, string> = {}
+  const input = ACTION_INPUTS[action]
+  if (meta.key === 'rectify_review' && input) {
+    const answer = window.prompt(input.label, String(row[input.field] ?? ''))
+    if (answer === null) return
+    if (action === '退回补件') remark['退回依据'] = answer
+    else values[input.field] = answer
+  }
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(
+      meta.key,
+      Number(row.id),
+      action,
+      values,
+      remark['退回依据'],
+    )
     if (!result.ok) throw new Error(result.message)
+    errorMessage.value = result.message
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'

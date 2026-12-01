@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作上下文（退回依据、复验人员、工序登记编号等），缺省保持旧契约兼容。
+    values: dict[str, Any] = Field(default_factory=dict)
